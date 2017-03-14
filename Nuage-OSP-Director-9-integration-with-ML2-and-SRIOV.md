@@ -29,21 +29,25 @@ Since the typical deployment scenario of OSP Director assumes that all the packa
 * nuagenetlib  
 * nuage-openstack-neutron  
 * nuage-openstack-neutronclient  
+* nuage-nova-extensions  
 * nuage-metadata-agent  
 * nuage-puppet-modules-2.0  
+* openstack-neutron-sriov-nic-agent  
+* lldpad
 
 Also, we need to un-install OVS and Install VRS
 * Un-install OVS  
 * Install VRS (nuage-openvswitch)  
 
 The installation of packages and un-installation of OVS can be done via [this script](https://github.com/dttocs/nuage-ospdirector/blob/master/image-patching/stopgap-script/nuage_overcloud_full_patch.sh).  
-Since the files required to configure plugin.ini are not in the OSP-Director codebase, the changes can be added to the image using the same [script](https://github.com/dttocs/nuage-ospdirector/blob/master/image-patching/stopgap-script/nuage_overcloud_full_patch.sh). Copy the directory containing the files and the script at [this link](https://github.com/dttocs/nuage-ospdirector/tree/master/image-patching/stopgap-script) and execute the script.
+Since the files required to configure plugin.ini, neutron.conf, ml2_conf.ini, ml2_conf_sriov.ini, nova.conf and sriov_agent.ini are not in the OSP-Director codebase, the changes can be added to the image using the same [script](https://github.com/dttocs/nuage-ospdirector/blob/master/image-patching/stopgap-script/nuage_overcloud_full_patch.sh). Copy the directory containing the files and the script at [this link](https://github.com/dttocs/nuage-ospdirector/tree/master/image-patching/stopgap-script) and execute the script. For the next release this code will be upstreamed.
 
 ## Generic changes to openstack-tripleo-heat-templates   
 Some of the generic neutron.conf and nova.conf parameters need to be configured in the heat templates. Also, the metadata agent needs to be configured. All the generic neutron and nova parameters and their 'probable' values are specified in files neutron-generic.yaml and nova-generic.yaml under the "Sample Templates" section below.
 
 ## Changes to openstack-tripleo-heat-templates specific to Nuage
 The tripleo-heat-templates repository needs the extraconfig templates to configure the Nuage specific parameters. The values of these parameters are dependent on the configuration of Nuage VSP. The "Sample Templates" section contains some 'probable' values for Nuage specific parameters in files neutron-nuage-config.yaml and nova-nuage-config.yaml.
+In addition some code needs to be updated in controller and compute puppet files to enable Nuage and SRIOV while using ML2 mechanism driver
 
 ## HA changes
 For Nuage VSP with OpenStack HA, we need to disable the default services like openvswitch-agent and dhcp-agent from being controlled via Pacemaker. The flags to disable these services are also present in the neutron-generic.yaml file.
@@ -68,231 +72,10 @@ This script takes in following input parameters:
 ## Deploy undercloud 
 The undercloud deployment should proceed as per the OSP Director documentation. Follow all the steps before the `openstack overcloud deploy` command.  
 
-### Optional Features   
-You can chose to enable the following features   
-#### Linux bonding with VLANs
-
-Add network-environment.yaml file to /usr/share/openstack-tripleo-heat-templates/environments/
-The sample is provided in the "Sample Templates" section
-
-Nuage uses default linux bridge and linux bonds. For this to take effect, following network files are changed.
-```
-/usr/share/openstack-tripleo-heat-templates/network/config/bond-with-vlans/controller.yaml
-```
-and
-```
-/usr/share/openstack-tripleo-heat-templates/network/config/bond-with-vlans/compute.yaml
-```
-
-The changes that are required are:   
-1. Remove ovs_bridge and move the containing members one level up   
-2. Change ovs_bond to linux_bond with the right bonding_options (For example, bonding_options: 'mode=active-backup')   
-3. Change the interface names under network_config and linux_bond to reflect the interface names of the baremetal machines that are being used.   
-```
-Example
-```
-```
-=========
-Original
-=========
-
-    properties:
-      group: os-apply-config
-      config:
-        os_net_config:
-          network_config:
-            -
-              type: interface
-              name: nic1
-              use_dhcp: false
-              dns_servers: {get_param: DnsServers}
-              addresses:
-                -
-                  ip_netmask:
-                    list_join:
-                      - '/'
-                      - - {get_param: ControlPlaneIp}
-                        - {get_param: ControlPlaneSubnetCidr}
-              routes:
-                -
-                  ip_netmask: 169.254.169.254/32
-                  next_hop: {get_param: EC2MetadataIp}
-                -
-                  default: true
-                  next_hop: {get_param: ControlPlaneDefaultRoute}
-            -
-              type: ovs_bridge
-              name: {get_input: bridge_name}
-              members:
-                -
-                  type: ovs_bond
-                  name: bond1
-                  ovs_options: {get_param: BondInterfaceOvsOptions}
-                  members:
-                    -
-                      type: interface
-                      name: nic2
-                      primary: true
-                    -
-                      type: interface
-                      name: nic3
-                -
-                  type: vlan
-                  device: bond1
-                  vlan_id: {get_param: InternalApiNetworkVlanID}
-                  addresses:
-                    -
-                      ip_netmask: {get_param: InternalApiIpSubnet}
-                -
-                  type: vlan
-                  device: bond1
-                  vlan_id: {get_param: StorageNetworkVlanID}
-                  addresses:
-                    -
-                      ip_netmask: {get_param: StorageIpSubnet}
-
-```
-```
-==================================
-Modified (changes are **marked**)
-==================================
-
-properties:
-      group: os-apply-config
-      config:
-        os_net_config:
-          network_config:
-            -
-              type: interface
-              name: **eno1**
-              use_dhcp: false
-              dns_servers: {get_param: DnsServers}
-              addresses:
-                -
-                  ip_netmask:
-                    list_join:
-                      - '/'
-                      - - {get_param: ControlPlaneIp}
-                        - {get_param: ControlPlaneSubnetCidr}
-              routes:
-                -
-                  ip_netmask: 169.254.169.254/32
-                  next_hop: {get_param: EC2MetadataIp}
-                -
-                  default: true
-                  next_hop: {get_param: ControlPlaneDefaultRoute}
-            -
-              type: **linux_bond**
-              name: bond1
-              **bonding_options: 'mode=active-backup'**
-              members:
-                -
-                  type: interface
-                  name: **eno2**
-                  primary: true
-                -
-                  type: interface
-                  name: **eno3**
-            -
-              type: vlan
-              device: bond1
-              vlan_id: {get_param: InternalApiNetworkVlanID}
-              addresses:
-                -
-                  ip_netmask: {get_param: InternalApiIpSubnet}
-            -
-              type: vlan
-              device: bond1
-              vlan_id: {get_param: StorageNetworkVlanID}
-              addresses:
-                -
-                  ip_netmask: {get_param: StorageIpSubnet}
-```
-
-Since Nuage uses alubr0 bridge for connectivity and does not rely on the default br-ex bridge, we need to add a route for external network VLAN on the undercloud using br-ctlplane IP as the gateway
-```
-Example:
-sudo route add -net 10.0.0.0/16 gw 192.0.2.1
-```
-
-#### Load Balancing As a Service (LBaaS)   
-Load Balancing-as-a-Service (LBaaS) enables OpenStack Networking to distribute incoming requests evenly between designated instances.   
-Since OSP Director 8.0 does not have LBaaS support, following manual configuration steps are required to use OpenStack LBaaS with Nuage Neutron Plugin   
-
-1. Changes to overcloud-full.qcow2 image   
-   a. Add "python-neutron-lbaas", "neutron-lbaas-agent" and "iputils-arping" packages   
-   b. Add service_providers parameter to /etc/puppet/modules/neutron/manifests/server.pp   
-
-2. Changes to /usr/share/openstack-tripleo-heat-templates/puppet/manifests/overcloud_controller_pacemaker.pp   
-   a. In core_plugin as NuagePlugin section, add VRS and LBaaS   
-   ```
-   if  hiera('neutron::core_plugin') == 'neutron.plugins.nuage.plugin.NuagePlugin' {
-     include ::neutron::plugins::nuage
-
-     class {'::nuage::vrs':
-       active_controller => '<VSC_IP>'
-     }
-
-     class {'::neutron::agents::lbaas':
-       interface_driver       => 'nuage_neutron.lbaas.agent.nuage_interface.NuageInterfaceDriver',
-       manage_haproxy_package => false
-     }
-   }
-
-   ```
-   where 
-   `<VSC_IP> is VSC Active Controller IP`   
-
-3. Make neutron::server::service_providers parameter configurable   
-   a. Addition to /usr/share/openstack-tripleo-heat-templates/puppet/extraconfig/pre_deploy/controller/neutron-nuage.yaml   
-   Addition to parameters section   
-   ```
-   NeutronNuageLBaaSServicesProviders:
-       description: Defines providers for LBaaS service using the format - "<service_type>:<name>:<driver>[:default]"
-       type: comma_delimited_list
-       default: ''
-   ```
-   Addition to NeutronNuageConfig section   
-   ```
-   neutron::server::service_providers: {get_input: NuageLBaaSServicesProviders}
-   ```
-   Addition to NeutronNuageDeployment section   
-   ```
-   NuageLBaaSServicesProviders: {get_param: NeutronNuageLBaaSServicesProviders}
-   ```
-4. Addition to environments yaml files   
-   a. Addition to /usr/share/openstack-tripleo-heat-templates/environments/neutron-nuage-config.yaml   
-   ```
-   NeutronNuageLBaaSServicesProviders: 'LOADBALANCERV2:Haproxy:neutron_lbaas.drivers.haproxy.plugin_driver.HaproxyOnHostPluginDriver:default'
-   ```
-
-   b. Addition to /usr/share/openstack-tripleo-heat-templates/environments/neutron-generic.yaml   
-   ```
-   NeutronServicePlugins: 'neutron_lbaas.services.loadbalancer.plugin.LoadBalancerPluginv2'
-   ```
-
-5. Changes to Controller/Network node post-deployment
-   a. In the default section of /etc/neutron/neutron.conf file add   
-   ```
-   [DEFAULT]
-   ovs_integration_bridge = alubr0
-   ```
-   b. Under the default section of /etc/neutron/lbaas_agent.ini file add   
-   ```
-   [DEFAULT]
-   ovs_use_veth=False
-   interface_driver=nuage_neutron.lbaas.agent.nuage_interface.NuageInterfaceDriver
-   ```
-   c. Start the neutron-lbaas-agent service
-   ```
-   systemctl start neutron-lbaasv2-agent
-   ```
-
-This should configure LBaaS V2 on the overcloud
 
 ### Generate CMS ID
 
-For an Openstack installation, a CMS (Cloud Management System) ID needs to be generated to configure with Nuage VSD installation.
+For an Openstack installation, a CMS (Cloud Management System) ID needs to be generated to configure with Nuage VSD installation. The assumption is that Nuage VSD and Nuage VSC are already running before overcloud is deployed.
 
 Steps to generate it:  
 * Copy the [folder] (https://github.com/dttocs/nuage-ospdirector/tree/master/generate-cms-id) to a machine that can reach VSD (typically the undercloud node)  
@@ -338,60 +121,10 @@ neutron-generic.yaml: Values for neutron config parameters as CorePlugin and Ser
 nova-nuage-config.yaml: Nuage specific compute parameter values  
 nova-generic.yaml: Values for nova config parameters as LibvirtVifDriver, OVSBridge, SecurityGroupApi, etc.  
 
-### Linux bonding Non-HA with Nuage
-For linux bonding deployment with VLANs, following command was used for deploying with Nuage:
-
-**openstack overcloud deploy --templates -e network-environment.yaml -e network-isolation.yaml -e net-bond-with-vlans.yaml -e neutron-nuage-config.yaml -e neutron-generic.yaml -e nova-nuage-config.yaml -e nova-generic.yaml --control-scale 1 --compute-scale 1 --ceph-storage-scale 0 --block-storage-scale 0 --swift-storage-scale 0**
-
-where:  
-network-environment.yaml: Configures additional network environment variables  
-network-isolation.yaml: Enables creation of networks for isolated overcloud traffic  
-net-bond-with-vlans.yaml: Configures an IP address and a pair of bonded nics on each network  
-neutron-nuage-config.yaml: Nuage specific controller parameter values  
-neutron-generic.yaml: Values for neutron config parameters as CorePlugin and ServicePlugins  
-nova-nuage-config.yaml: Nuage specific compute parameter values  
-nova-generic.yaml: Values for nova config parameters as LibvirtVifDriver, OVSBridge, SecurityGroupApi, etc.  
-
-### Linux bonding HA with Nuage
-For linux bonding deployment with VLANs for HA config, following command was used for deploying with Nuage:
-
-**openstack overcloud deploy --templates -e network-environment.yaml -e network-isolation.yaml -e net-bond-with-vlans.yaml -e neutron-nuage-config.yaml -e neutron-generic.yaml -e nova-nuage-config.yaml -e nova-generic.yaml --control-scale 2 --compute-scale 2 --ceph-storage-scale 0 --block-storage-scale 0 --swift-storage-scale 0 --ntp-server pool.ntp.org**
-
-where:  
-network-environment.yaml: Configures additional network environment variables  
-network-isolation.yaml: Enables creation of networks for isolated overcloud traffic  
-net-bond-with-vlans.yaml: Configures an IP address and a pair of bonded nics on each network  
-neutron-nuage-config.yaml: Nuage specific controller parameter values as well as services disabling parameters  
-neutron-generic.yaml: Values for neutron config parameters as CorePlugin and ServicePlugins  
-nova-nuage-config.yaml: Nuage specific compute parameter values  
-nova-generic.yaml: Values for nova config parameters as LibvirtVifDriver, OVSBridge, SecurityGroupApi, etc.
+## TripleO Heat Template code changes
+Changes to openstack-tripleo-heat-templates will be provided in a tar file till these are upstreamed
 
 ## Sample Templates
-### network-environment.yaml
-```
-# This template configures additional network environment variables specific
-# to the deployment environment.
-resource_registry:
-  OS::TripleO::BlockStorage::Net::SoftwareConfig: ../network/config/bond-with-vlans/cinder-storage.yaml
-  OS::TripleO::Compute::Net::SoftwareConfig: ../network/config/bond-with-vlans/compute.yaml
-  OS::TripleO::Controller::Net::SoftwareConfig: ../network/config/bond-with-vlans/controller.yaml
-  OS::TripleO::ObjectStorage::Net::SoftwareConfig: ../network/config/bond-with-vlans/swift-storage.yaml
-  OS::TripleO::CephStorage::Net::SoftwareConfig: ../network/config/bond-with-vlans/ceph-storage.yaml
-
-# We use parameter_defaults instead of parameters here because Tuskar munges
-# the names of top level and role level parameters with the role name and a
-# version. Using parameter_defaults makes it such that if the parameter name is
-# not defined in the template, we don't get an error.
-parameter_defaults:
-  # Gateway router for the provisioning network (or Undercloud IP)
-  ControlPlaneDefaultRoute: 192.0.2.254
-  # Generally the IP of the Undercloud
-  EC2MetadataIp: 192.0.2.1
-  # Define the DNS servers (maximum 2) for the overcloud nodes
-  DnsServers: ['8.8.8.8','8.8.4.4']
-  # Customize bonding options if required (ignored if bonds are not used)
-  # BondInterfaceOvsOptions: 'mode=active-backup'
-```
 
 ### neutron-nuage-config.yaml
 ```
