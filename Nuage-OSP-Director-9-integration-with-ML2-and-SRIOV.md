@@ -281,6 +281,60 @@ Maps to metadata_proxy_shared_secret parameter in [neutron] section
 InstanceNameTemplate
 Maps to instance_name_template parameter in [DEFAULT] section
 ```
+```
+NovaNuageMonkeyPatch
+Maps to monkey_patch parameter in [DEFAULT] section
+```
+```
+NovaNuageMonkeyPatchModules
+Maps to monkey_patch_modules parameter in [DEFAULT] section
+```
+The following parameters are mapped to values in /etc/neutron/plugins/ml2/ml2_conf.ini file on the neutron controller
+```
+NeutronNetworkType
+Maps to tenant_network_types in [ml2] section
+```
+```
+NeutronPluginExtensions
+Maps to extension_drivers in [ml2] section
+```
+```
+NeutronTypeDrivers
+Maps to type_drivers in [ml2] section
+```
+```
+NeutronMechanismDrivers
+Maps to mechanism_drivers in [ml2] section
+```
+```
+NeutronFlatNetworks
+Maps to flat_networks parameter in [ml2_type_flat] section
+```
+```
+NeutronTunnelIdRanges
+Maps to tunnel_id_ranges in [ml2_type_gre] section
+```
+```
+NeutronNetworkVLANRanges
+Maps to network_vlan_ranges in [ml2_type_vlan] section
+```
+```
+NeutronVniRanges
+Maps to vni_ranges in [ml2_type_vxlan] section
+```
+```
+NeutronNuagePluginsML2FirewallDriver
+Maps to firewall_driver in [securitygroup] section
+```
+The following parameters are mapped to values in /etc/neutron/plugins/ml2/ml2_conf_sriov.ini file on the neutron controller
+```
+NeutronNuagePluginsML2SupportedPCIVendorDevs
+Maps to supported_pci_vendor_devs parameter in [ml2_sriov] section
+```
+```
+NeutronNuagePluginsML2SriovAgentRequired
+Maps to agent_required parameter in [ml2_sriov] section
+```
 The following parameters are used for setting/disabling values in undercloud's puppet code
 ```
 ControlVirtualInterface
@@ -293,6 +347,11 @@ NeutronEnableL3Agent
 NeutronEnableMetadataAgent
 NeutronEnableOVSAgent
 These parameters are used to disable the OpenStack default services as these are not used with Nuage integrated OpenStack cluster
+```
+The following parameter is used for setting values on the Controller using puppet code
+```
+NeutronNuageDBSyncExtraParams
+String of extra command line parameters to append to the neutron-db-manage upgrade head command
 ```
 
 ### Parameters on the Nova Compute
