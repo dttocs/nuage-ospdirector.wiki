@@ -129,32 +129,44 @@ Changes to openstack-tripleo-heat-templates will be provided in a tar file till 
 ### neutron-nuage-config.yaml
 ```
 # A Heat environment file which can be used to enable a
-# a Neutron Nuage backend, configured via puppet
+# a Neutron Nuage backend on the controller, configured via puppet
 resource_registry:
-  OS::TripleO::ControllerExtraConfigPre: /usr/share/openstack-tripleo-heat-templates/puppet/extraconfig/pre_deploy/controller/neutron-nuage.yaml
+  OS::TripleO::ControllerExtraConfigPre: ../puppet/extraconfig/pre_deploy/controller/neutron-nuage.yaml
 
 parameter_defaults:
-  NeutronNuageOSControllerIp: '192.0.2.1'
+  NeutronNuageOSControllerIp: '0.0.0.0'
   NeutronNuageNetPartitionName: 'Nuage_Partition'
-  NeutronNuageVSDIp: '192.0.2.100:8443'
+  NeutronNuageVSDIp: '192.0.2.112:8443'
   NeutronNuageVSDUsername: 'csproot'
   NeutronNuageVSDPassword: 'csproot'
   NeutronNuageVSDOrganization: 'csp'
   NeutronNuageBaseURIVersion: 'v4_0'
-  NeutronNuageCMSId: ''
+  NeutronNuageCMSId: 'e52717dd-251c-475a-b1aa-7bb689d1c9de'
   UseForwardedFor: true
+  NeutronNuageDBSyncExtraParams: '--config-file /etc/neutron/neutron.conf --config-file /etc/neutron/plugins/ml2/ml2_conf.ini --config-file /etc/neutron/plugins/nuage/plugin.ini'
+  NeutronFlatNetworks: '*'
+  NeutronNuagePluginsML2FirewallDriver: ''
+  NeutronNuagePluginsML2SupportedPCIVendorDevs: "8086:1572, 8086:1521"
+  NeutronNuagePluginsML2SriovAgentRequired: true
+  NovaNuageMonkeyPatch: true
+  NovaNuageMonkeyPatchModules: 'nova.network.neutronv2.api:nuage_nova_extensions.nova.network.neutronv2.api.decorator'
 ```
 
 ### nova-nuage-config.yaml
 ```
-# A Heat environment file which can be used to enable a
-# a Nova Nuage backend, configured via puppet
+# A Heat environment file which can be used to enable
+# Nuage backend on the compute, configured via puppet
 resource_registry:
-  OS::TripleO::ComputeExtraConfigPre: /usr/share/openstack-tripleo-heat-templates/puppet/extraconfig/pre_deploy/compute/nova-nuage.yaml
+  OS::TripleO::ComputeExtraConfigPre: ../puppet/extraconfig/pre_deploy/compute/nova-nuage.yaml
 
 parameter_defaults:
-  NuageActiveController: '192.0.2.150'
-  NuageStandbyController: '192.0.2.151'
+  NuageActiveController: '192.0.2.120'
+  NuageStandbyController: '0.0.0.0'
+  NuageSriovInterfaceNames: 'eno2,eno3'
+  NuageNumberOfVFs: 7
+  NuageNovaComputePCIPassthroughWhitelist: "'[{\"devname\":\"eno2\",\"physical_network\":\"physnet1\"},{\"devname\":\"eno3\",\"physical_network\":\"physnet2\"}]'"
+  NuageNeutronAgentsML2PhysicalDeviceMappings: 'physnet1:eno2, physnet2:eno3'
+  NuageNeutronAgentsML2FirewallDriver: 'neutron.agent.firewall.NoopFirewallDriver'
 ```
 
 ### neutron-generic.yaml
@@ -163,10 +175,15 @@ resource_registry:
   OS::TripleO::ControllerDeployment: /usr/share/openstack-tripleo-heat-templates/puppet/controller.yaml
 
 parameter_defaults:
-  NeutronCorePlugin: 'neutron.plugins.nuage.plugin.NuagePlugin'
-  NeutronServicePlugins: ''
-  ControlVirtualInterface: 'eth0'
-  PublicVirtualInterface: 'eth0'
+  NeutronCorePlugin: 'neutron.plugins.ml2.plugin.Ml2Plugin'
+  NeutronServicePlugins: 'NuagePortAttributes,NuageNetTopology'
+  NeutronNetworkType: 'vxlan,vlan,flat'
+  NeutronPluginExtensions: "nuage_subnet,nuage_port"
+  NeutronTypeDrivers: "vlan,vxlan,flat"
+  NeutronMechanismDrivers: "nuage,nuage_hwvtep,sriovnicswitch"
+  NeutronTunnelIdRanges: "1:1000"
+  NeutronNetworkVLANRanges: "physnet1:1:1000,physnet2:1:1000"
+  NeutronVniRanges: "1001:2000"
   NeutronEnableDHCPAgent: 'false'
   NeutronEnableL3Agent: 'false'
   NeutronEnableMetadataAgent: 'false'
@@ -181,10 +198,12 @@ resource_registry:
   OS:TripleO:Compute: /usr/share/openstack-tripleo-heat-templates/puppet/compute.yaml
 
 parameter_defaults:
-  NeutronCorePlugin: 'neutron.plugins.nuage.plugin.NuagePlugin'
+  NeutronCorePlugin: 'neutron.plugins.ml2.plugin.Ml2Plugin'
+  NeutronMechanismDrivers: 'nuage,nuage_hwvtep,sriovnicswitch'
   NovaOVSBridge: 'alubr0'
   NovaSecurityGroupAPI: 'neutron'
   NovaComputeLibvirtType: 'qemu'
+  NovaIPv6: True
   NuageMetadataProxySharedSecret: 'NuageNetworksSharedSecret'
   NuageNovaApiEndpoint: 'internalURL'
 ```
@@ -195,10 +214,12 @@ resource_registry:
   OS:TripleO:Compute: /usr/share/openstack-tripleo-heat-templates/puppet/compute.yaml
 
 parameter_defaults:
-  NeutronCorePlugin: 'neutron.plugins.nuage.plugin.NuagePlugin'
+  NeutronCorePlugin: 'neutron.plugins.ml2.plugin.Ml2Plugin'
+  NeutronMechanismDrivers: 'nuage,nuage_hwvtep,sriovnicswitch'
   NovaOVSBridge: 'alubr0'
   NovaSecurityGroupAPI: 'neutron'
   NovaComputeLibvirtType: 'kvm'
+  NovaIPv6: True
   NuageMetadataProxySharedSecret: 'NuageNetworksSharedSecret'
   NuageNovaApiEndpoint: 'internalURL'
 ```
