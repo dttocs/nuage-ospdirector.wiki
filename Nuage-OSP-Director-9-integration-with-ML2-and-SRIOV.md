@@ -25,8 +25,10 @@ The integration of Nuage VSP with OSP Director involves the following steps:
 Puppet-neutron is a puppet module that configures Neutron and Neutron plugins. This module already has code to configure and maintain the /etc/neutron/neutron.conf file.  
 New code needs to be added to configure the plugin.ini. 
 
-### OSP Director 8.0
-For OSP Director 8.0, the changes required to create and modify the plugin.ini file is upstreamed at [this review](https://review.openstack.org/#/c/296043/). This review contains new code in lib/puppet directory with the associated tests and custom resources. ID:  https://review.openstack.org/#/c/296043/. This change is not in OSP-Director 8.0 yet.
+### OSP Director 9.0
+For OSP Director 9.0, the changes required to create and modify the plugin.ini file is upstreamed at [this review](https://review.openstack.org/#/c/372757/). This review contains new code in manifests/plugins directory with the associated tests and custom resources. ID:  https://review.openstack.org/#/c/372757/. This change is not in OSP-Director 9.0 yet.
+
+Secondly, since Nuage neutron package name changed for releases Mitaka and later, tripleo-heat-templates were modified and the changes are at [this review](https://review.openstack.org/#/c/372749/). This review contains the changes required to puppet files that enable Nuage specific code. ID: https://review.openstack.org/#/c/372749/. This change is also not in OSP-Director 9.0 yet.
 
 ## Modification of overcloud-full image   
 Since the typical deployment scenario of OSP Director assumes that all the packages are installed on the overcloud-full image, we need to patch the overcloud-full image with the following RPMs:  
@@ -34,7 +36,7 @@ Since the typical deployment scenario of OSP Director assumes that all the packa
 * nuage-openstack-neutron  
 * nuage-openstack-neutronclient  
 * nuage-metadata-agent  
-* nuage-puppet-modules-1.0  
+* nuage-puppet-modules-2.0  
 
 Also, we need to un-install OVS and Install VRS
 * Un-install OVS  
@@ -59,7 +61,7 @@ A new puppet module is needed to create and populate the metadata agent config f
 
 ## Modify overcloud-full.qcow2 to include Nuage components
 The customer will receive all the RPMs and the script to patch the overcloud-full image with the RPMs. The user needs to create a local repo that is accessible from the machine that the script will run on and add all the RPMs to that repo. The machine also needs lib-guestfs-tools installed.
-The script syntax is: `source nuage_overcloud_full_patch.sh --RhelUserName=<value>  --RhelPassword='<value>' --RepoName=Nuage --RepoBaseUrl=http://IP/reponame --RhelPool=<value> --ImageName='<value>' --Version=8`  
+The script syntax is: `source nuage_overcloud_full_patch.sh --RhelUserName=<value>  --RhelPassword='<value>' --RepoName=Nuage --RepoBaseUrl=http://IP/reponame --RhelPool=<value> --ImageName='<value>' --Version=9`  
 This script takes in following input parameters:  
   RhelUserName: User name for the RHEL subscription    
   RhelPassword: Password for the RHEL subscription    
@@ -67,7 +69,7 @@ This script takes in following input parameters:
   RepoName: Name for the local repo hosting the Nuage RPMs  
   RepoBaseUrl: Base URL for the repo hosting the Nuage RPMs  
   ImageName: Name of the qcow2 image (overcloud-full.qcow2 for example)  
-  Version: OSP-Director version (8)
+  Version: OSP-Director version (9)
 
 ## Deploy undercloud 
 The undercloud deployment should proceed as per the OSP Director documentation.   
