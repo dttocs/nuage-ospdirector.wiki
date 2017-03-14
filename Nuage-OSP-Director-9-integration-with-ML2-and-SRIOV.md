@@ -324,6 +324,15 @@ Maps to security_group_api in [DEFAULT] section
 NovaComputeLibvirtType
 Maps to virt_type parameter in [libvirt] section
 ```
+```
+NuageNovaComputePCIPassthroughWhitelist
+Maps to pci_passthrough_whitelist in [DEFAULT] section
+White list of PCI devices available to VMs
+```
+```
+NovaIPv6
+Maps to use_ipv6 in [DEFAULT] section
+```
 The following parameters are mapped to values in /etc/default/nuage-metadata-agent file on the nova compute
 ```
 NuageMetadataProxySharedSecret
@@ -332,6 +341,29 @@ Maps to METADATA_PROXY_SHARED_SECRET parameter. This need to match the setting i
 ```
 NuageNovaApiEndpoint
 Maps to NOVA_API_ENDPOINT_TYPE parameter. This needs to correspond to the setting for the Nova API endpoint as configured by OSP Director
+```
+The following parameters are mapped to values in /etc/neutron/plugins/ml2/sriov_agent.ini on the nova compute
+```
+NuageNeutronAgentsML2PhysicalDeviceMappings
+Maps to physical_device_mappings in [sriov_nic] section
+```
+```
+NuageNeutronAgentsML2FirewallDriver
+Maps to firewall_driver in [securitygroup] section
+```
+The following parameters are used to configure LLDP and Virtual Functions (VF) on SRIOV supported NICs
+```
+NuageSriovInterfaceNames
+Interface names on which SRIOV needs to be configured
+```
+```
+NuageNumberOfVFs
+Number of Virtual Functions to be supported by each SRIOV supported NIC
+```
+The following parameters are used for setting/disabling values in undercloud's puppet code
+```
+NeutronMechanismDrivers
+Used for verification of Nuage as one of the Mechanism Drivers when core_plugin is ML2
 ```
 
 # Appendix
